@@ -1,62 +1,27 @@
-
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA           #
-
- * ****************************************************************************
- * ****************************************************************************
+ * Saves a faculty account's new password as a hash.
  */
-?>
 
+declare(strict_types=1);
 
-<?php
-session_start();
-if(!isset($_SESSION['admin']))
-{
-    header("location:../admin_login.php?msg=AUTHENTICATION REQUIRED");
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/forms.php';
+
+require_admin();
+require_post();
+$id = int_input($_POST['id'] ?? '');
+if ($id === null || row('SELECT 1 AS ok FROM faculty WHERE faculty_id = ?', [$id]) === null) {
+    flash('No account with that id.', 'error');
+    redirect('admin/faculty.php');
 }
-
-if(isset($_POST['new_pass']) && isset($_POST['re_pass']))     
-{
-    $msg='';
-    
-    if($_POST['new_pass']==$_POST['re_pass']){
-        if(!preg_match('/^(.{8,20})$/', $_POST['new_pass']))                                             // check proper condition
-        {
-            $msg = 'password must between 8 to 20 character';                                         //    password between 8 to 20 charactor
-            header("location:change_faculty_password.php?msg=".$msg."&id=".$_GET['id']);
-        }
-        else{
-            try{
-            $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-
-            $dbhandler->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-            $sql="update faculty SET password=? where faculty_id=?";   
-            $query=$dbhandler->prepare($sql);
-       
-            $query->execute(array($_POST['new_pass'],$_GET['id']));
-            }
-            catch(PDOException $e){
-                    $msg='faculty password can\'t change';
-                    header("location:change_faculty_password.php?msg=".$msg."&id=".$_GET['id']);
-            }
-            header("location:update_faculty.php?msg=Faculty Password changed&id=".$_GET['id']);
-        }
-    }
+if (!first_password_ok()) {
+    flash('Use ' . PASSWORD_MIN . ' to ' . PASSWORD_MAX . ' characters.', 'error');
+    redirect('admin/f/change_faculty_password.php?id=' . $id);
 }
-else {
-        header("location:update_faculty.php?msg=FILL REQUIRED DETAILS&id=".$_GET['id']);
-    }
-
-?>
+if (!save_password('faculty', $id, $_POST['password'])) {
+    flash(UPGRADE_NEEDED, 'error');
+    redirect('admin/f/change_faculty_password.php?id=' . $id);
+}
+flash('Password set.');
+redirect('admin/faculty.php');

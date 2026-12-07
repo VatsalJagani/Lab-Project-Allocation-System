@@ -1,102 +1,65 @@
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA   #
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA
-
- * ****************************************************************************
- * ****************************************************************************
+ * Rank the projects your group wants. Allocation gives each group the first
+ * project on its list that is still free, highest average CPI first.
  */
+
+declare(strict_types=1);
+
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/layout.php';
+require dirname(__DIR__, 2) . '/includes/allocation.php';
+
+$leader = require_ranking_leader();
+$mine = ranking($leader);
+$others = unranked_projects($leader);
+$base = 'student/project_selection/';
+
+page_header('Choose projects');
 ?>
+<div class="card">
+    <h2>Your list</h2>
+    <?php if (!$mine): ?>
+        <p class="muted">Nothing yet. Add projects below, most wanted first.</p>
+    <?php else: ?>
+        <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Project</th><th>Guide</th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($mine as $i => $p): $id = ['project_id' => $p['project_id']]; ?>
+                <tr>
+                    <td><?= $i + 1 ?></td>
+                    <td><strong><?= e($p['definition']) ?></strong><br><span class="muted"><?= e($p['description']) ?></span></td>
+                    <td><?= e($p['guide'] ?? '') ?></td>
+                    <td class="actions">
+                        <?php if ($i > 0): ?><?= action_button($base . 'move_up_project.php', $id, '↑ Up') ?><?php endif; ?>
+                        <?php if ($i < count($mine) - 1): ?><?= action_button($base . 'move_down_project.php', $id, '↓ Down') ?><?php endif; ?>
+                        <?= action_button($base . 'remove_project.php', $id, 'Remove', '', 'small danger') ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+    <?php endif; ?>
+</div>
 
-
+<div class="card">
+    <h2>Open projects</h2>
+    <?php if (!$others): ?>
+        <p class="muted">You've added every open project.</p>
+    <?php else: ?>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Project</th><th>Guide</th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($others as $p): ?>
+                <tr>
+                    <td><strong><?= e($p['definition']) ?></strong><br><span class="muted"><?= e($p['description']) ?></span></td>
+                    <td><?= e($p['guide'] ?? '') ?></td>
+                    <td><?= action_button($base . 'add_project.php', ['project_id' => $p['project_id']], 'Add') ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+    <?php endif; ?>
+</div>
 <?php
-session_start();
-if (!isset($_SESSION['student_id'])) {
-    header("location:../../index.php?msg=AUTHENTICATION REQUIRED");
-}
-?>
-
-<?php
-try {
-    $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db', 'root', '');
-    $dbhandler->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-    $sql = 'select * from allocation_process where id=1';
-    $query = $dbhandler->query($sql);
-    $r = $query->fetch();
-    if ($r['process'] == 8) {
-        header('location:../../index.php?msg=System closed !!!');
-    }
-    if ($r['process'] != 2 && $r['process'] != 4 && $r['process'] != 6) {
-        header('location:../index.php?msg=Now you can\'t enter into project selection');
-    }
-    $s='select allocated from students where student_id='.$_SESSION['student_id'];
-    $q=$dbhandler->query($s);
-    $rr=$q->fetch();
-    if($rr['allocated']==1){
-        header('location:../index.php?msg=Projected alredy allocated to your group');
-    }
-} catch (Exception $ex) {
-    echo 'problem occur try again ';
-}
-?>
-
-<html>
-    <head>
-        <title>Project Allocation</title>
-        <link rel='icon' href="../../favicon.ico">
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="Robot" content="index,follow,project,allocation,distribution,subject"/>
-        <meta name="Description" content="Online Project Allocation is available over here"/>
-        <link rel="stylesheet" type="text/css" href="../../main.css"> 
-    </head>
-    <body>
-        <h1 align="center">Project Allocation</h1>
-        <h3>Project Selection</h3>
-        <h3 align="left"><a href="../index.php" class="back shadow"><= Back</a></h3>
-        <h3 align="right">Id: <?php echo $_SESSION['student_id']; ?>  &emsp;       Name : <?php echo $_SESSION['student_name']; ?>&emsp;<a href="../student_logout.php" class="log_out shadow">Logout</a>&emsp;</h3>
-        <table align="center">
-            <tr>
-                <th>PROJECTS AVAILABLE</th>
-                <th>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th>
-                <th>PROJECTS SELECTED</th>
-            </tr>
-            <tr>
-                <td><iframe src="other_project.php" height="500" width="350" ></iframe></td>
-                <td></td>
-                <td><iframe src="selected.php" height="500" width="500" ></iframe></td>
-            </tr>
-        </table>
-    </body>
-    <h3>
-        <pre>
-                                Please Refresh Page after Removing or Adding Project
-        </pre>
-    </h3>
-    <h4><?php
-    try{
-                $sql='select * from allocation_process where id=1';
-                $query=$dbhandler->query($sql);
-                $r=$query->fetch();
-   
-                if($r['process']==4 || $r['process']==6){
-                        echo 'Some of project may be removed from your previously selected list because they are selected by other';
-                }
-    }
- catch (Exception $ex){
-     
- }
- ?>
-    </h4>
-</html>
+page_footer();

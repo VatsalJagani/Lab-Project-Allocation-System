@@ -1,114 +1,54 @@
-
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN      #
-  CE049	AkshiT JariwalA
-
- * ****************************************************************************
- * ****************************************************************************
+ * Faculty accounts (admins only). Disabled ones with ?enabled=0.
  */
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/includes/bootstrap.php';
+require dirname(__DIR__) . '/includes/layout.php';
+
+$me = require_admin();
+$enabled = ($_GET['enabled'] ?? '1') !== '0';
+$people = q('SELECT f.faculty_id, f.name, f.email, f.contact_no, f.admin,
+                    (SELECT COUNT(*) FROM projects p WHERE p.faculty = f.faculty_id) AS projects
+             FROM faculty f WHERE COALESCE(f.enable, 0) = ? ORDER BY f.name', [$enabled ? 1 : 0])->fetchAll();
+
+page_header($enabled ? 'Faculty' : 'Disabled faculty');
 ?>
-
-
+<div class="actions">
+    <a class="button" href="<?= e(url('admin/f/insert_faculty.php')) ?>">Add faculty</a>
+    <?php if ($enabled): ?>
+        <a href="<?= e(url('admin/f/disabled_faculties.php')) ?>">Show disabled accounts</a>
+    <?php else: ?>
+        <a href="<?= e(url('admin/faculty.php')) ?>">Show active accounts</a>
+    <?php endif; ?>
+</div>
+<div class="card mt">
+    <p class="muted"><?= count($people) ?> accounts</p>
+    <?php if ($people): ?>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Id</th><th>Name</th><th>Role</th><th>Projects</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($people as $f): $id = (int) $f['faculty_id']; ?>
+            <tr>
+                <td><?= $id ?></td>
+                <td><?= e($f['name']) ?><br><span class="muted"><?= e($f['email']) ?></span></td>
+                <td><?= (int) $f['admin'] === 1 ? 'Admin' : 'Faculty' ?></td>
+                <td><?= (int) $f['projects'] ?></td>
+                <td class="actions">
+                    <a href="<?= e(url('admin/f/update_faculty.php?id=' . $id)) ?>">Edit</a>
+                    <a href="<?= e(url('admin/f/change_faculty_password.php?id=' . $id)) ?>">Password</a>
+                    <?php if ($id !== (int) $me['faculty_id']): ?>
+                        <?= action_button('admin/f/delete_faculty_sql.php', ['id' => $id], 'Delete',
+                            "Delete {$f['name']}'s account?", 'small danger') ?>
+                    <?php endif; ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table></div>
+    <?php endif; ?>
+</div>
 <?php
-session_start();
-if(!isset($_SESSION['admin']))
-{
-    header("location:admin_login.php?msg=AUTHENTICATION REQUIRED");
-}
-?>
-
-<html>
-    <head>
-        <title>Project Allocation</title>
-        <link rel='icon' href="../favicon.ico">
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="Robot" content="index,follow,project,allocation,distribution,subject"/>
-        <meta name="Description" content="Online Project Allocation is available over here"/>
-        <link rel="stylesheet" type="text/css" href="../main.css">
-    </head>
-    <body>
-        <h1 align="center">Project Allocation</h1>
-        <h3 align="left"><a href="index.php"  class="back shadow"><= Back</a></h3>
-        <h3 align="right"><?php if(isset($_SESSION['admin'])){echo 'ADMIN';}else{echo 'FACULTY';} ?>   &emsp;    Id: <?php echo $_SESSION['faculty']; ?>  &emsp;       Name : <?php echo $_SESSION['faculty_name']; ?>&emsp;<a href="admin_logout.php" class="log_out shadow">Logout</a>&emsp;</h3>        <br>
-        <a href="f/insert_faculty.php">Add new Faculty</a>
-        <br>
-        
-        
-        <h4 class="msg"><?php if(isset($_GET['msg']))
-        {
-            echo $_GET['msg'];
-        }
-            ?></h4>
-        <br>
-        <form>
-            <table align="center" border="1">
-                <tr>
-                    <th>Faculty Id</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Contact No.</th>
-                    <th>Update faculty's details</th>        
-                    <th>Delete</th>
-                    
-                </tr>
-                <?php
-                $count=0;
-                    try{
-                        $dbhandler=new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-                        $dbhandler->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-                        $sql='select * from faculty where enable=1';
-                        
-                        $query=$dbhandler->query($sql);                 //   there is some problem here
-                        
-                        while($r=$query->fetch())
-                        {
-            
-                                echo '<tr>'
-                                . '<td>'.$r['faculty_id'].'</td>'
-                                . '<td>'.$r['name'].'</td>'
-                                . '<td>'.$r['email'].'</td>'
-                                . '<td>'.$r['contact_no'].'</td>'        
-                                . '<td><a href="f/update_faculty.php?id='.$r['faculty_id'].'">update</a></td>'
-                                . '<td><a href="s/delete_faculty_sql.php?id='.$r['faculty_id'].'">delete</a></td>'
-                                
-                                        .'</tr>';
-                            $count++;
-                        }
-                        
-                    } catch (Exception $ex) {
-                        echo 'hello! There is some error!';
-                    }
-                
-                echo '<tr>
-                    <td colspan="6"><br></td>
-                </tr>
-                
-                <tr>
-                    <td colspan="6"><b>THIS ARE ONLY ENABLED FACULTIES</b></td>
-                </tr>
-                <tr>
-                    <td colspan="6">Total : '.$count.'</td>
-                </tr>';
-                ?>
-                <tr>
-                    <td colspan="6"><br></td>
-                </tr>
-                <tr>
-                    <td colspan="6"><i>For disabled faculties  : <a href="f/disabled_faculties.php">Click here</a></i></td>
-                </tr>
-            </table>
-        </form>
-    </body>
-</html>
+page_footer();

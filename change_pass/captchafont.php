@@ -1,34 +1,28 @@
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL   #
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA
-
- * ****************************************************************************
- * ****************************************************************************
+ * Picture code shown after a wrong password. Each code works once.
  */
-	 session_start();
-     header ("Content-type: image/png");
-	 
-	 
-	 $text = substr(str_shuffle(str_repeat("abcdefghijklmnopqrstuvwxyz", 5)), 0, 5);
-	 $_SESSION["code"] = $text;
-	 $font  = 'KGMakesYouStronger.ttf';
-	
-     $im = ImageCreate (100,30);
-     $grey = ImageColorAllocate ($im, 230, 230, 230);
-     $black = ImageColorAllocate ($im, 0, 0, 0);
-   
-     ImageTTFText($im, 20, 0, 10, 25, $black, $font,$text);
-     ImagePng ($im);
-     ImageDestroy ($im); 
-?>
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/includes/bootstrap.php';
+
+$letters = 'abcdefghjkmnpqrstuvwxyz'; // no i, l or o, which look like 1 and 0
+$code = '';
+for ($i = 0; $i < 5; $i++) {
+    $code .= $letters[random_int(0, strlen($letters) - 1)];
+}
+$_SESSION['code'] = $code;
+
+header('Content-Type: image/png');
+header('Cache-Control: no-store');
+
+$im = imagecreate(100, 30);
+imagecolorallocate($im, 230, 230, 230); // background
+$ink = imagecolorallocate($im, 20, 20, 20);
+$noise = imagecolorallocate($im, 160, 160, 160);
+for ($i = 0; $i < 4; $i++) {
+    imageline($im, random_int(0, 99), random_int(0, 29), random_int(0, 99), random_int(0, 29), $noise);
+}
+imagettftext($im, 20, 0, 10, 25, $ink, __DIR__ . '/KGMakesYouStronger.ttf', $code);
+imagepng($im);
