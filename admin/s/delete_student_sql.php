@@ -1,55 +1,22 @@
-
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA     #
-
- * ****************************************************************************
- * ****************************************************************************
+ * Deletes a student. If they lead a group, the group is broken up; if they
+ * are a member, they leave it and the group's average is worked out again.
  */
-?>
 
+declare(strict_types=1);
 
-<?php
-session_start();
-if(!isset($_SESSION['faculty']))
-{
-    header("location:../admin_login.php?msg=AUTHENTICATION REQUIRED");
-}
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/allocation.php';
 
-if(isset($_GET['id']))     // check proper condition
-{
-    $temp=0;
-    try{
-        
-        $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-        $dbhandler->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        
-        $sql='delete from students where student_id=?';
-        
-        $query=$dbhandler->prepare($sql);
-        $query->execute(array($_GET['id']));
-        $temp=1;
-        header("location:../student.php?msg=student with id ".$_GET['id']." has been deleted");
-        
-    } catch (Exception $ex) {
-        if($temp==0){
-            header("location:../student.php?msg=sorry! provided student id not found");
-        }
-    }
-    
+require_faculty();
+require_post();
+$id = int_input($_POST['id'] ?? '');
+if ($id === null || row('SELECT 1 AS ok FROM students WHERE student_id = ?', [$id]) === null) {
+    flash('No student with that id.', 'error');
+    redirect('admin/student.php');
 }
-else{
-    header("location:../student.php?msg=please provide proper student id");
-}
-?>
+leave_groups($id);
+q('DELETE FROM students WHERE student_id = ?', [$id]);
+flash("Deleted student $id.");
+redirect('admin/student.php');

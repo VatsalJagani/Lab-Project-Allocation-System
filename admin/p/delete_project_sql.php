@@ -1,56 +1,26 @@
-
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA     #
-
- * ****************************************************************************
- * ****************************************************************************
+ * Deletes a project that no group has.
  */
-?>
 
+declare(strict_types=1);
 
-<?php
-session_start();
-if(!isset($_SESSION['faculty']))
-{
-    header("location:../admin_login.php?msg=AUTHENTICATION REQUIRED");
-}
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/allocation.php';
 
-if(isset($_GET['id']))     // check proper condition
-{
-    $temp=0;
-    try{
-        
-        $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-        $dbhandler->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        
-        $sql='delete from projects where project_id=?';
-        
-        $query=$dbhandler->prepare($sql);
-        $query->execute(array($_GET['id']));
-        
-        $temp=1;
-        header("location:../project.php?msg=student with id ".$_GET['id']." has been deleted");
-        
-    } catch (Exception $ex) {
-        if($temp==0){
-            header("location:../project.php?msg=sorry! provided project id not found");
-        }
-    }
-    
+require_faculty();
+require_post();
+$id = int_input($_POST['id'] ?? '');
+$p = $id === null ? null : row('SELECT * FROM projects WHERE project_id = ?', [$id]);
+if ($p === null) {
+    flash('No project with that id.', 'error');
+    redirect('admin/project.php');
 }
-else{
-    header("location:../project.php?msg=please provide proper project id");
+if ((int) $p['selected'] === 1) {
+    flash('A group has this project, so it can\'t be deleted.', 'error');
+    redirect('admin/project.php');
 }
-?>
+drop_from_all_lists($id);
+q('DELETE FROM projects WHERE project_id = ?', [$id]);
+flash("Deleted project $id.");
+redirect('admin/project.php');

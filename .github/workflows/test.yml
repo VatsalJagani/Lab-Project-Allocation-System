@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # PHP 8.3 and MySQL 8 come with the runner image.
+      - name: Start MySQL
+        run: |
+          sudo systemctl start mysql.service
+          for _ in $(seq 30); do mysqladmin -h 127.0.0.1 -uroot -proot ping --silent && break; sleep 1; done
+          php --version
+          php -m | grep -Ei '^(pdo_mysql|gd)$'
+
+      - name: Check PHP syntax
+        run: |
+          git ls-files '*.php' | xargs -n1 php -l > /dev/null
+
+      - name: Install test tools
+        run: python -m pip install -r tests/requirements.txt
+
+      - name: Run tests
+        env:
+          PAS_DB_HOST: 127.0.0.1
+          PAS_DB_USER: root
+          PAS_DB_PASS: root
+        run: python -m pytest tests -q

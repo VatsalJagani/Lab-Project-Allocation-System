@@ -1,81 +1,38 @@
-
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA     #
-
- * ****************************************************************************
- * ****************************************************************************
+ * Saves a student's details. A student who stops taking part leaves their group.
  */
-?>
 
+declare(strict_types=1);
 
-<?php
-session_start();
-if(!isset($_SESSION['faculty']))
-{
-    header("location:../admin_login.php?msg=AUTHENTICATION REQUIRED");
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/forms.php';
+require dirname(__DIR__, 2) . '/includes/allocation.php';
+
+require_faculty();
+require_post();
+[$d, $problems] = student_from_post(false);
+$before = $d['student_id'] === null ? null : row('SELECT * FROM students WHERE student_id = ?', [$d['student_id']]);
+if ($before === null) {
+    flash('No student with that id.', 'error');
+    redirect('admin/student.php');
 }
-
-if(isset($_POST['s_id']) && isset($_POST['s_birthday']) && isset($_POST['s_f_name']) && isset($_POST['s_l_name']) && isset($_POST['s_cpi']))     // check proper condition
-{
-    $msg='';
-    
-    if(!preg_match('/^(\d{1,6})$/',$_POST['s_id']) || !preg_match('/^([a-zA-Z ]{2,15})$/',$_POST['s_f_name']) || !preg_match('/^([a-zA-Z ]{2,15})$/',$_POST['s_l_name']) || !preg_match('/^(\d\d\d\d-\d\d-\d\d)$/',$_POST['s_birthday']) || !preg_match('/^(\d{1,2}(\.\d{1,2})?)$/',$_POST['s_cpi']) || $_POST['s_cpi']>10)
-    {
-        $msg = 'details are not valid';                                         //      check proper reguler expression over here
-        header("location:update_student.php?id=".$_POST['s_id']."&msg=".$msg);
-    }
-    else {
-        $temp=0;
-        try{
-            $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-
-            $dbhandler->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-            $sql="update students SET cpi=?,first_name=?,last_name=?,birthdate=?,email=?,contact_no=?,participate=? where student_id=?";    //   leader is 0 means not decided
-            $query=$dbhandler->prepare($sql);
-            $p=0;
-            if(isset($_POST['s_participate']))
-            {
-                $p=1;
-            }
-            $r=NULL;
-            if(isset($_POST['s_email']) && isset($_POST['s_contact'])){    
-                $r=$query->execute(array($_POST['s_cpi'],$_POST['s_f_name'],$_POST['s_l_name'],$_POST['s_birthday'],$_POST['s_email'],$_POST['s_contact'],$p,$_POST['s_id']));
-            }
-            else if(isset($_POST['s_email'])){
-                $r=$query->execute(array($_POST['s_cpi'],$_POST['s_f_name'],$_POST['s_l_name'],$_POST['s_birthday'],$_POST['s_email'],'',$p,$_POST['s_id']));
-            }
-            else if(isset($_POST['s_contact'])){
-                $r=$query->execute(array($_POST['s_cpi'],$_POST['s_f_name'],$_POST['s_l_name'],$_POST['s_birthday'],'',$_POST['s_contact'],$p,$_POST['s_id']));
-            }
-            else{
-                $r=$query->execute(array($_POST['s_cpi'],$_POST['s_f_name'],$_POST['s_l_name'],$_POST['s_birthday'],'','',$p,$_POST['s_id']));
-            }
-            
-        }
-        catch(PDOException $e){
-                $msg='please try again some problem occured';
-                $temp=1;
-                  header("location:update_student.php?id=".$_POST['s_id']."&msg=".$msg);
-        }
-        if($temp == 0){
-            header("location:../student.php?msg=Student ".$_POST['s_f_name']." with id ".$_POST['s_id']." is successfully updated");
-        }
-    }
+if ($problems) {
+    flash_all($problems);
+    remember_form(array_merge($d, ['birthdate' => post_text('birthdate')]));
+    redirect('admin/s/update_student.php?id=' . $d['student_id']);
 }
-else {
-        header("location:update_student.php?msg=FILL REQUIRED DETAILS&id=".$_POST['s_id']);
-    }
-
-?>
+if ((int) $before['participate'] === 1 && $d['participate'] === 0) {
+    leave_groups($d['student_id']);
+}
+q('UPDATE students SET cpi = ?, first_name = ?, last_name = ?, birthdate = ?, email = ?, contact_no = ?, participate = ?
+   WHERE student_id = ?', [
+    $d['cpi'], $d['first_name'], $d['last_name'], $d['birthdate'], $d['email'], $d['contact_no'],
+    $d['participate'], $d['student_id'],
+]);
+$leader = (int) (row('SELECT leader FROM students WHERE student_id = ?', [$d['student_id']])['leader'] ?? 0);
+if ($leader > 0) {
+    recompute_average($leader); // CPI may have changed
+}
+flash("Saved {$d['first_name']} {$d['last_name']}.");
+redirect($d['participate'] ? 'admin/student.php' : 'admin/s/non_participated_student.php');

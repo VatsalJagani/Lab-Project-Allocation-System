@@ -1,133 +1,64 @@
 <?php
 /*
- * ****************************************************************************
- * ****************************************************************************
-
-  HEllo, THis projecT of PHP
-  subject - Project Allocation
-
-  c3 Batch sem-4
-
-  CE046	HireN ItaliyA
-  CE047	JaganI VatsaL   #
-  CE048	MohiT JaiN
-  CE049	AkshiT JariwalA
-
- * ****************************************************************************
- * ****************************************************************************
+ * Run the allocation, one step at a time (admins only).
  */
+
+declare(strict_types=1);
+
+require dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require dirname(__DIR__, 2) . '/includes/layout.php';
+require dirname(__DIR__, 2) . '/includes/forms.php';
+
+require_admin();
+$process = process_row();
+$stage = (int) $process['process'];
+$next = $stage === STAGE_FINISHED ? STAGE_GROUPS : $stage + 1;
+$what = [
+    2 => 'Groups close and students can rank projects.',
+    3 => 'Projects are given out now, best average CPI first.',
+    4 => 'Groups without a project rank again.',
+    5 => 'Round 2 projects are given out now.',
+    6 => 'Groups still without a project rank one last time.',
+    7 => 'Round 3 projects are given out now.',
+    8 => 'The term ends: groups, lists and allocations are cleared and every student is set to not taking part. This can\'t be undone.',
+    1 => 'A new term starts. Mark the students taking part, then they can make groups.',
+];
+$waiting = (int) row('SELECT COUNT(*) AS n FROM `groups` WHERE project = 0')['n'];
+
+page_header('Allocation');
 ?>
+<div class="card">
+    <h2>Now: <?= e(STAGES[$stage] ?? 'Unknown') ?></h2>
+    <ol class="stages">
+        <?php foreach (STAGES as $n => $label): ?>
+            <li class="<?= $n === $stage ? 'now' : ($n < $stage ? 'done' : '') ?>"><?= e($label) ?></li>
+        <?php endforeach; ?>
+    </ol>
+    <p class="mt muted"><?= $waiting ?> group(s) still without a project.</p>
+</div>
 
+<div class="card">
+    <h2>Next: <?= e(STAGES[$next]) ?></h2>
+    <p><?= e($what[$next]) ?></p>
+    <form method="post" action="<?= e(url('admin/allocation/do_process.php')) ?>" class="stack"
+          data-confirm="Move to &quot;<?= e(STAGES[$next]) ?>&quot;?">
+        <?= csrf_field() ?>
+        <input type="hidden" name="from" value="<?= $stage ?>">
+        <?php if ($next === STAGE_FINISHED): ?>
+            <?= checkbox('confirm_finish', 'I understand this clears the whole term', 0) ?>
+        <?php endif; ?>
+        <div class="actions"><button<?= $next === STAGE_FINISHED ? ' class="danger"' : '' ?>>Move to <?= e(STAGES[$next]) ?></button></div>
+    </form>
+</div>
 
+<div class="card">
+    <h2>Notice on the sign-in page</h2>
+    <form method="post" action="<?= e(url('admin/allocation/do_process.php')) ?>" class="stack">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="news">
+        <?= field('news', 'Notice', $process['news'], ['maxlength' => 200]) ?>
+        <div class="actions"><button class="small">Save notice</button></div>
+    </form>
+</div>
 <?php
-session_start();
-if(!isset($_SESSION['admin']))
-{
-    header("location:../admin_login.php?msg=AUTHENTICATION REQUIRED");
-}
-?>
-
-
-
-
-<html>
-    <head>
-        <title>Project Allocation</title>
-        <link rel='icon' href="../../favicon.ico">
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="Robot" content="index,follow,project,allocation,distribution,subject"/>
-        <meta name="Description" content="Online Project Allocation is available over here"/>
-        <link rel="stylesheet" type="text/css" href="../../main.css">
-    </head>
-    <body>
-        <h1 align="center">Project Allocation</h1>
-        <h3 align="left"><a href="../index.php"  class="back shadow"><= Back</a></h3>
-        <h3 align="right"><?php if(isset($_SESSION['admin'])){echo 'ADMIN';}else{echo 'FACULTY';} ?>   &emsp;    Id: <?php echo $_SESSION['faculty']; ?>  &emsp;       Name : <?php echo $_SESSION['faculty_name']; ?>&emsp;<a href="../admin_logout.php" class="log_out shadow">Logout</a>&emsp;</h3>        
-        <h3 class="msg"><?php if(isset($_GET['msg']))
-        {
-            echo $_GET['msg'];
-        }
-            ?></h3>
-        
-        Currently   :   <?php
-        
-        /*
-         * id=1 for found
-         * 
-         * start - 1
-         * first_round - 2
-         * first_round_allocation - 3
-         * second_round - 4
-         * second_round_allocation - 5
-         * third_round - 6
-         * third_round_allocation - 7
-         * finished - 8
-         */
-        
-            try{
-                $dbhandler = new PDO('mysql:host=127.0.0.1;dbname=project_db','root','');
-                $dbhandler->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-                $sql="select * from allocation_process where id=1";    
-                $query=$dbhandler->query($sql);
-                $r=$query->fetch();
-                
-                switch ($r['process']){
-                    case 1:echo 'Starting';
-                        break;
-                    case 2:echo 'First Round';
-                        break;
-                    case 3:echo 'First Round Allocation';
-                        break;
-                    case 4:echo 'Second Round';
-                        break;
-                    case 5:echo 'Second Round Allocation';
-                        break;
-                    case 6:echo 'Third Round';
-                        break;
-                    case 7:echo 'Third Round Allocation';
-                        break;
-                    case 8:echo 'Finished';
-                        break;
-                }
-                
-            }
-             catch (Exception $ex){
-                 echo 'hey! Error ??'; 
-            }
-        echo '
-        <br>
-        <br>
-        
-        <form action="do_process.php">
-            <select name="process" class="textbox">
-                <option value="1">Start</option>
-                
-                <option value="2">First Round</option>
-                <option value="3">First Round Allocation</option>
-                
-                <option value="4">Second Round</option>
-                <option value="5">Second Round Allocation</option>
-                
-                <option value="6">Third Round</option>
-                <option value="7">Third Round Allocation</option>
-                           
-                <option value="8">Finished</option>
-            </select>
-            <br>
-            <br>
-            <br>
-            News Related to Allocation process : <br>   <textarea name="news" rows="3" cols="50" class="textbox">'.$r['news'].'</textarea>
-            <br>';
-        ?>
-        <br>
-        <input type="submit" class="button shadow" value="Change Process">
-        </form>
-        <br>
-        when you start any allocation process then it automatic allocate projects
-        <br>
-        when finish process started it automatic flush all old data
-        <br>
-        And master reset over database.............
-    </body>
-</html>
+page_footer();

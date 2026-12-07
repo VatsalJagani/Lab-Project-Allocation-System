@@ -1,72 +1,40 @@
 <?php
 /*
-*****************************************************************************
-*****************************************************************************
+ * Faculty home: the numbers that matter and where to go next.
+ */
 
-HEllo, THis projecT of PHP 
-subject - Project Allocation
+declare(strict_types=1);
 
-c3 Batch sem-4
+require dirname(__DIR__) . '/includes/bootstrap.php';
+require dirname(__DIR__) . '/includes/layout.php';
 
-CE046	HireN ItaliyA
-CE047	JaganI VatsaL
-CE048	MohiT JaiN      #
-CE049	AkshiT JariwalA
+$me = require_faculty();
+$stage = stage();
+$count = static fn (string $sql): int => (int) (row($sql)['n'] ?? 0);
+$stats = [
+    ['Students taking part', $count('SELECT COUNT(*) AS n FROM students WHERE participate = 1'), 'admin/student.php'],
+    ['Groups', $count('SELECT COUNT(*) AS n FROM `groups`'), 'admin/student.php'],
+    ['Open projects', $count('SELECT COUNT(*) AS n FROM projects WHERE enable = 1 AND selected = 0'), 'admin/project.php'],
+    ['Groups with a project', $count('SELECT COUNT(*) AS n FROM `groups` WHERE project > 0'), 'admin/project.php'],
+];
 
-*****************************************************************************
-*****************************************************************************
-*/
+page_header('Hi, ' . $me['name']);
 ?>
-
-
-
+<div class="card">
+    <h2>Where things stand</h2>
+    <ol class="stages">
+        <?php foreach (STAGES as $n => $label): ?>
+            <li class="<?= $n === $stage ? 'now' : ($n < $stage ? 'done' : '') ?>"><?= e($label) ?></li>
+        <?php endforeach; ?>
+    </ol>
+    <?php if (isset($_SESSION['admin'])): ?>
+        <p class="mt"><a class="button" href="<?= e(url('admin/allocation/allocation_process.php')) ?>">Manage allocation</a></p>
+    <?php endif; ?>
+</div>
+<div class="grid">
+    <?php foreach ($stats as [$label, $n, $link]): ?>
+        <a class="card tile" href="<?= e(url($link)) ?>"><span class="stat"><?= $n ?></span><strong><?= e($label) ?></strong></a>
+    <?php endforeach; ?>
+</div>
 <?php
-session_start();
-if(!isset($_SESSION['faculty']))
-{
-    header("location:admin_login.php?msg=AUTHENTICATION REQUIRED");
-}
-?>
-
-
-<!--         display all the stuff    -->
-
-<html>
-    <head>
-        <title>Project Allocation</title>
-        <link rel='icon' href="../favicon.ico">
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="Robot" content="index,follow,project,allocation,distribution,subject"/>
-        <meta name="Description" content="Online Project Allocation is available over here"/>
-        <link rel="stylesheet" type="text/css" href="../main.css">
-    </head>
-    <body>
-        <h1 align="center">Project Allocation</h1>
-        <br>
-        <h3 align="right"><?php if(isset($_SESSION['admin'])){echo 'ADMIN';}else{echo 'FACULTY';} ?>   &emsp;    Id: <?php echo $_SESSION['faculty']; ?>  &emsp;       Name : <?php echo $_SESSION['faculty_name']; ?>&emsp;<a href="admin_logout.php" class="log_out shadow">Logout</a>&emsp;</h3>
-        <br>
-        <h3 class="msg">
-                        <?php 
-                            if(isset($_GET['msg']))
-                                echo $_GET['msg'];
-                        ?>
-        </h3>
-        <br>
-        <a href="student.php">Student Details</a>
-        <br><br>
-        <a href="project.php">Project Details</a>
-        <br><br>
-        <?php
-        
-        if(isset($_SESSION['admin']))
-        {
-            echo '<a href="faculty.php">Faculty Details</a><br><br><a href="allocation/allocation_process.php">Allocation Process</a>';
-        }
-        ?>
-        <br>
-        <br>
-        <br>
-        <a href="../change_pass/change_password.php">Change Password</a>
-    </body>
-</html>
+page_footer();
